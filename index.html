@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokemon SQL Gym (Click Version)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .option-btn { transition: all 0.2s; }
+        .option-btn:hover { transform: translateY(-2px); }
+        .disabled { opacity: 0.5; cursor: not-allowed; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans p-4">
+
+    <div id="app" class="max-w-2xl mx-auto">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                <i data-lucide="zap" class="text-yellow-500 fill-yellow-500"></i>訓練員最後測試! 回答小精靈的 SQL 問題！
+                <br> Answer the Pokémon's SQL Questions! <br>Trainer's Final Test! 🏆
+            </h1>
+            <button id="langBtn" class="bg-slate-200 px-3 py-1 rounded-full text-sm font-medium hover:bg-slate-300 transition-colors">
+                English
+            </button>
+        </div>
+
+        <!-- Game Content -->
+        <div id="game-container" class="bg-white rounded-2xl shadow-xl p-8 border border-slate-200">
+            <!-- Image -->
+            <div class="mb-8 flex justify-center">
+                <div class="relative w-32 h-32">
+                    <div class="absolute inset-0 bg-yellow-400 rounded-2xl animate-pulse opacity-50 blur-lg"></div>
+                    <div class="relative w-full h-full rounded-2xl overflow-hidden border-4 border-white shadow-2xl bg-slate-100 flex items-center justify-center z-10">
+                        <img id="pokemon-img" src="" alt="Pokemon" class="w-full h-full object-contain p-2" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Story -->
+            <div class="mb-6 flex items-start gap-4">
+                <i data-lucide="star" class="text-yellow-600 fill-yellow-600 mt-1"></i>
+                <p id="story-text" class="text-slate-700 font-medium"></p>
+            </div>
+
+            <!-- Code Area -->
+            <div class="bg-slate-900 p-6 rounded-xl font-mono text-lg text-yellow-400 flex items-center justify-center gap-2 flex-wrap mb-8">
+                <span id="code-prefix" class="text-white"></span>
+                <div id="answer-box" class="px-4 py-2 rounded border-2 border-slate-600 bg-slate-800 text-slate-400 min-w-[120px] h-12 flex items-center justify-center font-bold">
+                    ...
+                </div>
+                <span id="code-suffix" class="text-white"></span>
+            </div>
+
+            <!-- Options (Buttons) -->
+            <div id="options-grid" class="grid grid-cols-2 gap-3"></div>
+
+            <!-- Feedback -->
+            <div id="feedback-area" class="hidden mt-6 p-4 rounded-lg flex items-center gap-3">
+                <div id="feedback-icon"></div>
+                <div class="flex-1">
+                    <p id="feedback-text" class="font-bold"></p>
+                    <p id="feedback-hint" class="text-sm"></p>
+                </div>
+                <button id="next-btn" class="hidden bg-green-600 text-white p-2 rounded-full hover:bg-green-700">
+                    <i data-lucide="chevron-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Finished Screen -->
+        <div id="finish-screen" class="hidden bg-white p-8 rounded-2xl shadow-xl border-2 border-yellow-400 text-center w-full">
+            <div class="w-32 h-32 mx-auto mb-6 relative">
+                <div class="absolute inset-0 bg-yellow-300 rounded-full animate-pulse opacity-30 blur-xl"></div>
+                <img id="finish-img" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png" alt="Pikachu" class="w-full h-full object-contain relative z-10" />
+            </div>
+            <h2 id="finish-title" class="text-3xl font-bold text-slate-800 mb-2">訓練結束！</h2>
+            <p id="finish-score" class="text-xl text-slate-600 mb-2"></p>
+            <p id="trainer-rank" class="text-2xl font-bold text-yellow-600 mb-8"></p>
+            <button onclick="location.reload()" class="flex items-center justify-center gap-2 w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition-colors">
+                <i data-lucide="refresh-cw"></i> 重新挑戰
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const pokemonImages = [
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/1.png",
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/4.png",
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/7.png",
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png",
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/150.png",
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/143.png"
+        ];
+
+        const levels = [
+            { story: { zh: "小智想知道目前圖鑑裡總共收服了多少隻小精靈。", en: "Ash wants to know the total number of Pokemon in his Pokedex." }, template: "SELECT [BLANK] FROM POKEMON;", options: ["COUNT(*)", "SUM(*)", "AVG(*)", "MAX(*)"], answer: "COUNT(*)", hint: { zh: "計算總筆數，請使用 COUNT(*)。", en: "To count the total rows, use COUNT(*)." } },
+            { story: { zh: "小智想看看他隊伍中所有小精靈的平均等級（level）是多少。", en: "Ash wants to check the average level of all Pokemon in his team." }, template: "SELECT [BLANK](level) FROM POKEMON;", options: ["SUM", "COUNT", "AVG", "MIN"], answer: "AVG", hint: { zh: "計算平均值是 AVG。", en: "To calculate the average, use AVG." } },
+            { story: { zh: "皮卡丘想知道隊伍中戰鬥力 (power) 最高的小精靈是誰。", en: "Pikachu wants to know the highest power among the Pokemon in the team." }, template: "SELECT [BLANK](power) FROM POKEMON;", options: ["MAX", "MIN", "AVG", "SUM"], answer: "MAX", hint: { zh: "找出最大值使用 MAX。", en: "To find the maximum value, use MAX." } },
+            { story: { zh: "小智想知道最弱的小精靈等級（level）是多少，好幫牠特訓。", en: "Ash wants to know the lowest level to help that Pokemon train." }, template: "SELECT [BLANK](level) FROM POKEMON;", options: ["MAX", "MIN", "AVG", "COUNT"], answer: "MIN", hint: { zh: "找出最小值使用 MIN。", en: "To find the minimum value, use MIN." } },
+            { story: { zh: "現在小智要統計每個屬性 (type) 各有多少隻小精靈。", en: "Now Ash wants to count how many Pokemon there are for each type." }, template: "SELECT type, COUNT(*) FROM POKEMON [BLANK] type;", options: ["GROUP BY", "ORDER BY", "HAVING", "WHERE"], answer: "GROUP BY", hint: { zh: "當使用聚合函數並要分類統計時，記得 GROUP BY。", en: "When using aggregate functions for categories, remember GROUP BY." } },
+            { story: { zh: "最後，計算每個屬性 (type) 的總戰鬥力 (power) 之和。", en: "Finally, calculate the sum of power for each Pokemon type." }, template: "SELECT type, [BLANK](power) FROM POKEMON GROUP BY type;", options: ["SUM", "COUNT", "MAX", "AVG"], answer: "SUM", hint: { zh: "計算總和使用 SUM。", en: "To calculate the sum, use SUM." } }
+        ];
+
+        let currentLevel = 0;
+        let score = 0;
+        let lang = 'zh';
+        let isCompleted = false;
+
+        // DOM elements
+        const storyText = document.getElementById('story-text');
+        const codePrefix = document.getElementById('code-prefix');
+        const codeSuffix = document.getElementById('code-suffix');
+        const answerBox = document.getElementById('answer-box');
+        const optionsGrid = document.getElementById('options-grid');
+        const feedbackArea = document.getElementById('feedback-area');
+        const feedbackIcon = document.getElementById('feedback-icon');
+        const feedbackText = document.getElementById('feedback-text');
+        const feedbackHint = document.getElementById('feedback-hint');
+        const nextBtn = document.getElementById('next-btn');
+        const langBtn = document.getElementById('langBtn');
+
+        function getRank(score, total) {
+            const percentage = (score / total) * 100;
+            if (percentage === 100) return { zh: "🏆 寶可夢大師", en: "🏆 Pokemon Master" };
+            if (percentage >= 80) return { zh: "🎖️ 菁英訓練員", en: "🎖️ Elite Trainer" };
+            if (percentage >= 50) return { zh: "🌟 新星訓練員", en: "🌟 Rising Star" };
+            return { zh: "🌱 新手訓練員", en: "🌱 Novice Trainer" };
+        }
+
+        function render() {
+            const level = levels[currentLevel];
+            isCompleted = false;
+            document.getElementById('pokemon-img').src = pokemonImages[currentLevel % pokemonImages.length];
+            storyText.innerText = level.story[lang];
+            
+            const parts = level.template.split('[BLANK]');
+            codePrefix.innerText = parts[0];
+            codeSuffix.innerText = parts[1];
+            
+            answerBox.innerText = "...";
+            answerBox.className = "px-4 py-2 rounded border-2 border-slate-600 bg-slate-800 text-slate-400 min-w-[120px] h-12 flex items-center justify-center font-bold";
+            
+            feedbackArea.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+            
+            optionsGrid.innerHTML = '';
+            level.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn bg-blue-100 border-2 border-blue-200 p-3 rounded-lg text-blue-800 font-bold hover:bg-blue-200 flex items-center justify-center gap-2 w-full";
+                btn.innerText = opt;
+                btn.onclick = () => { if (!isCompleted) checkAnswer(opt); };
+                optionsGrid.appendChild(btn);
+            });
+            
+            lucide.createIcons();
+        }
+
+        function checkAnswer(answer) {
+            feedbackArea.classList.remove('hidden');
+            const isCorrect = answer === levels[currentLevel].answer;
+            
+            if (isCorrect) {
+                isCompleted = true;
+                score++;
+                answerBox.innerText = answer;
+                answerBox.className = "px-4 py-2 rounded border-2 border-green-500 bg-green-900 text-green-300 min-w-[120px] h-12 flex items-center justify-center font-bold";
+                feedbackArea.className = "mt-6 p-4 rounded-lg flex items-center gap-3 bg-green-50 text-green-800";
+                feedbackIcon.innerHTML = '<i data-lucide="trophy" class="text-green-600"></i>';
+                feedbackText.innerText = lang === 'zh' ? "正確！" : "Correct!";
+                feedbackHint.innerText = "";
+                nextBtn.classList.remove('hidden');
+            } else {
+                answerBox.innerText = answer;
+                answerBox.className = "px-4 py-2 rounded border-2 border-red-500 bg-red-900 text-red-300 min-w-[120px] h-12 flex items-center justify-center font-bold";
+                feedbackArea.className = "mt-6 p-4 rounded-lg flex items-center gap-3 bg-red-50 text-red-800";
+                feedbackIcon.innerHTML = '<i data-lucide="alert-triangle" class="text-red-600"></i>';
+                feedbackText.innerText = lang === 'zh' ? "再試試看！" : "Try again!";
+                feedbackHint.innerText = levels[currentLevel].hint[lang];
+            }
+            lucide.createIcons();
+        }
+
+        nextBtn.onclick = () => {
+            currentLevel++;
+            if (currentLevel < levels.length) {
+                render();
+            } else {
+                document.getElementById('game-container').classList.add('hidden');
+                document.getElementById('finish-screen').classList.remove('hidden');
+                
+                // Set final results
+                const rank = getRank(score, levels.length);
+                document.getElementById('finish-score').innerText = (lang === 'zh' ? "你的得分: " : "Your Score: ") + score + " / " + levels.length;
+                document.getElementById('trainer-rank').innerText = rank[lang];
+                document.getElementById('finish-title').innerText = lang === 'zh' ? "訓練結束！" : "Training Complete!";
+                
+                // Update final image based on rank
+                if (score === levels.length) {
+                    document.getElementById('finish-img').src = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/150.png"; // Mewtwo
+                }
+            }
+        };
+
+        langBtn.onclick = () => {
+            lang = lang === 'zh' ? 'en' : 'zh';
+            langBtn.innerText = lang === 'zh' ? 'English' : '繁體中文';
+            render();
+        };
+
+        // Init
+        render();
+    </script>
+</body>
+</html>
